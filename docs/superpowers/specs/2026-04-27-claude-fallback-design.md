@@ -79,7 +79,8 @@ Target file: `~/.claude/settings.json`
    switched_at=<unix_timestamp>
    restores_at=<unix_timestamp + 18000>
    method=at|sleep
-   pid=<pid if method=sleep>
+   at_job_id=<at job ID if method=at, for cancellation via atrm>
+   pid=<background PID if method=sleep>
    ```
 6. Start restore timer (see Timer section)
 
@@ -125,12 +126,13 @@ Does NOT survive terminal close or reboot. Script shows warning:
 ## Status Output
 
 ```
-● Fallback active (minimax.io)
+● Fallback active
   Provider : https://api.minimax.io/anthropic
-  Switched : 2026-04-27 14:32 WIB
-  Restores : 2026-04-27 19:32 WIB (4h 12m remaining)
+  Switched : 2026-04-27 14:32 +07:00
+  Restores : 2026-04-27 19:32 +07:00 (4h 12m remaining)
   Timer    : at (persistent)
 ```
+Timestamps use user's local timezone (via `date` command).
 
 ```
 ● Anthropic active (default)
