@@ -9,7 +9,42 @@ LOCK_FILE="$CLAUDE_DIR/.claudefallback.lock"
 FALLBACK_HOURS=5
 FALLBACK_SECONDS=$((FALLBACK_HOURS * 3600))
 
-cmd_switch()  { echo "switch: not implemented"; }
+check_deps() {
+  if ! command -v jq &>/dev/null; then
+    echo "Error: jq is required but not installed." >&2
+    echo "  macOS: brew install jq" >&2
+    echo "  Linux: apt install jq  or  yum install jq" >&2
+    exit 1
+  fi
+}
+
+check_env() {
+  if [[ -z "${CLAUDE_FALLBACK_BASE_URL:-}" ]]; then
+    echo "Error: CLAUDE_FALLBACK_BASE_URL is not set." >&2
+    echo "  Add to ~/.zshrc: export CLAUDE_FALLBACK_BASE_URL=\"https://api.minimax.io/anthropic\"" >&2
+    exit 1
+  fi
+  if [[ -z "${CLAUDE_FALLBACK_AUTH_TOKEN:-}" ]]; then
+    echo "Error: CLAUDE_FALLBACK_AUTH_TOKEN is not set." >&2
+    echo "  Add to ~/.zshrc: export CLAUDE_FALLBACK_AUTH_TOKEN=\"your_token_here\"" >&2
+    exit 1
+  fi
+}
+
+check_settings() {
+  if [[ ! -f "$SETTINGS_FILE" ]]; then
+    echo "Error: $SETTINGS_FILE not found. Is Claude Code configured?" >&2
+    exit 1
+  fi
+}
+
+cmd_switch() {
+  check_deps
+  check_env
+  check_settings
+  echo "switch: not fully implemented"
+}
+
 cmd_status()  { echo "status: not implemented"; }
 cmd_restore() { echo "restore: not implemented"; }
 
