@@ -38,11 +38,34 @@ check_settings() {
   fi
 }
 
+backup_settings() {
+  cp "$SETTINGS_FILE" "$BACKUP_FILE"
+}
+
+patch_settings() {
+  local base_url="$1"
+  local auth_token="$2"
+  local timeout_ms="${CLAUDE_FALLBACK_TIMEOUT_MS:-3000000}"
+
+  local tmp
+  tmp="$(mktemp)"
+  jq --arg url "$base_url" \
+     --arg token "$auth_token" \
+     --arg timeout "$timeout_ms" \
+     '.env.ANTHROPIC_BASE_URL = $url |
+      .env.ANTHROPIC_AUTH_TOKEN = $token |
+      .env.API_TIMEOUT_MS = $timeout' \
+     "$SETTINGS_FILE" > "$tmp"
+  mv "$tmp" "$SETTINGS_FILE"
+}
+
 cmd_switch() {
   check_deps
   check_env
   check_settings
-  echo "switch: not fully implemented"
+  backup_settings
+  patch_settings "$CLAUDE_FALLBACK_BASE_URL" "$CLAUDE_FALLBACK_AUTH_TOKEN"
+  echo "switch: timer not implemented"
 }
 
 cmd_status()  { echo "status: not implemented"; }

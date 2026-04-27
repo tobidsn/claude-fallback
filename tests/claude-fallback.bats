@@ -57,3 +57,41 @@ teardown() {
   assert_failure
   assert_output --partial "settings.json"
 }
+
+_env_switch() {
+  env CLAUDE_FALLBACK_BASE_URL="https://api.minimax.io/anthropic" \
+      CLAUDE_FALLBACK_AUTH_TOKEN="test-token" \
+      bash "$SCRIPT" switch
+}
+
+@test "switch creates backup of settings.json" {
+  _env_switch
+  assert [ -f "$TEST_DIR/settings.json.bak.claudefallback" ]
+}
+
+@test "switch patches ANTHROPIC_BASE_URL into settings.json" {
+  _env_switch
+  run jq -r '.env.ANTHROPIC_BASE_URL' "$TEST_DIR/settings.json"
+  assert_output "https://api.minimax.io/anthropic"
+}
+
+@test "switch patches ANTHROPIC_AUTH_TOKEN into settings.json" {
+  _env_switch
+  run jq -r '.env.ANTHROPIC_AUTH_TOKEN' "$TEST_DIR/settings.json"
+  assert_output "test-token"
+}
+
+@test "switch sets API_TIMEOUT_MS to default 3000000" {
+  _env_switch
+  run jq -r '.env.API_TIMEOUT_MS' "$TEST_DIR/settings.json"
+  assert_output "3000000"
+}
+
+@test "switch preserves existing settings keys" {
+  echo '{"env":{"SOME_OTHER_KEY":"kept"},"model":"sonnet"}' > "$TEST_DIR/settings.json"
+  _env_switch
+  run jq -r '.env.SOME_OTHER_KEY' "$TEST_DIR/settings.json"
+  assert_output "kept"
+  run jq -r '.model' "$TEST_DIR/settings.json"
+  assert_output "sonnet"
+}
