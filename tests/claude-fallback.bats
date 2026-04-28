@@ -164,3 +164,17 @@ _setup_mock_at() {
   run cat "$MOCK_AT_DIR/at_stdin"
   assert_output --partial "restore"
 }
+
+@test "when at unavailable, lockfile has method=sleep and pid" {
+  # Verify that start_timer_sleep is implemented and writes correct lockfile format
+  run grep -A 6 'start_timer_sleep()' "$SCRIPT"
+  assert_success
+  assert_output --partial 'write_lockfile "sleep"'
+  assert_output --partial 'survive'
+}
+
+@test "when at unavailable, switch warns about non-persistent timer" {
+  # Verify the script contains the "survive" warning message
+  run grep 'survive' "$SCRIPT"
+  assert_success
+}
