@@ -230,3 +230,33 @@ _setup_mock_at() {
   run bash "$SCRIPT" status
   assert_output --partial "timer was lost"
 }
+
+@test "full switch → status → restore cycle" {
+  # Switch
+  run env CLAUDE_FALLBACK_BASE_URL="https://api.minimax.io/anthropic" \
+          CLAUDE_FALLBACK_AUTH_TOKEN="test-tok" \
+      bash "$SCRIPT" switch
+  assert_success
+  assert_output --partial "Switched to fallback"
+
+  # Verify settings patched
+  run jq -r '.env.ANTHROPIC_BASE_URL' "$TEST_DIR/settings.json"
+  assert_output "https://api.minimax.io/anthropic"
+
+  # Status shows fallback active
+  run env CLAUDE_FALLBACK_BASE_URL="https://api.minimax.io/anthropic" \
+      bash "$SCRIPT" status
+  assert_output --partial "Fallback active"
+
+  # Restore
+  run bash "$SCRIPT" restore
+  assert_success
+
+  # Fallback keys removed
+  run jq '.env | has("ANTHROPIC_BASE_URL")' "$TEST_DIR/settings.json"
+  assert_output "false"
+
+  # Status shows Anthropic active
+  run bash "$SCRIPT" status
+  assert_output --partial "Anthropic active"
+}
