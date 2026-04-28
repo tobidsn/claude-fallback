@@ -95,3 +95,41 @@ _env_switch() {
   run jq -r '.model' "$TEST_DIR/settings.json"
   assert_output "sonnet"
 }
+
+_env_restore() {
+  env bash "$SCRIPT" restore
+}
+
+@test "restore exits silently if no lockfile" {
+  run _env_restore
+  assert_success
+  assert_output ""
+}
+
+@test "restore aborts if backup file missing" {
+  echo "switched_at=1000" > "$TEST_DIR/.claudefallback.lock"
+  run _env_restore
+  assert_failure
+  assert_output --partial "backup"
+}
+
+@test "restore removes fallback keys from settings.json" {
+  cp "$TEST_DIR/settings.json" "$TEST_DIR/settings.json.bak.claudefallback"
+  echo '{"env":{"ANTHROPIC_BASE_URL":"https://api.minimax.io/anthropic","ANTHROPIC_AUTH_TOKEN":"tok","API_TIMEOUT_MS":"3000000","KEEP":"yes"},"model":"sonnet"}' \
+    > "$TEST_DIR/settings.json"
+  echo "switched_at=1000" > "$TEST_DIR/.claudefallback.lock"
+  _env_restore
+  run jq '.env | has("ANTHROPIC_BASE_URL")' "$TEST_DIR/settings.json"
+  assert_output "false"
+  run jq -r '.env.KEEP' "$TEST_DIR/settings.json"
+  assert_output "yes"
+  run jq -r '.model' "$TEST_DIR/settings.json"
+  assert_output "sonnet"
+}
+
+@test "restore deletes lockfile" {
+  cp "$TEST_DIR/settings.json" "$TEST_DIR/settings.json.bak.claudefallback"
+  echo "switched_at=1000" > "$TEST_DIR/.claudefallback.lock"
+  _env_restore
+  assert [ ! -f "$TEST_DIR/.claudefallback.lock" ]
+}

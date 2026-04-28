@@ -59,6 +59,14 @@ patch_settings() {
   mv "$tmp" "$SETTINGS_FILE"
 }
 
+restore_settings() {
+  local tmp
+  tmp="$(mktemp)"
+  jq 'del(.env.ANTHROPIC_BASE_URL, .env.ANTHROPIC_AUTH_TOKEN, .env.API_TIMEOUT_MS)' \
+     "$SETTINGS_FILE" > "$tmp"
+  mv "$tmp" "$SETTINGS_FILE"
+}
+
 cmd_switch() {
   check_deps
   check_env
@@ -69,7 +77,18 @@ cmd_switch() {
 }
 
 cmd_status()  { echo "status: not implemented"; }
-cmd_restore() { echo "restore: not implemented"; }
+
+cmd_restore() {
+  [[ ! -f "$LOCK_FILE" ]] && return 0
+
+  if [[ ! -f "$BACKUP_FILE" ]]; then
+    echo "Error: backup file not found at $BACKUP_FILE. Aborting to protect your settings." >&2
+    exit 1
+  fi
+
+  restore_settings
+  rm -f "$LOCK_FILE"
+}
 
 usage() {
   echo "Usage: claude-fallback <command>"
