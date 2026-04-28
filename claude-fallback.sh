@@ -130,7 +130,63 @@ cmd_switch() {
   echo "  Auto-restore scheduled in ${FALLBACK_HOURS}h."
 }
 
-cmd_status()  { echo "status: not implemented"; }
+_lockfile_val() {
+  grep "^$1=" "$LOCK_FILE" | cut -d= -f2-
+}
+
+_format_ts() {
+  local ts="$1"
+  # macOS: date -r, Linux: date -d @
+  date -r "$ts" "+%Y-%m-%d %H:%M %z" 2>/dev/null \
+    || date -d "@$ts" "+%Y-%m-%d %H:%M %z" 2>/dev/null \
+    || echo "$ts"
+}
+
+_remaining() {
+  local restores_at="$1"
+  local now
+  now="$(date +%s)"
+  local diff=$(( restores_at - now ))
+  if [[ $diff -le 0 ]]; then
+    echo "overdue"
+    return
+  fi
+  local h=$(( diff / 3600 ))
+  local m=$(( (diff % 3600) / 60 ))
+  echo "${h}h ${m}m remaining"
+}
+
+cmd_status() {
+  if [[ ! -f "$LOCK_FILE" ]]; then
+    echo "● Anthropic active (default)"
+    echo "  No fallback scheduled."
+    return 0
+  fi
+
+  local method at_job_id pid switched_at restores_at
+  method="$(_lockfile_val method)"
+  at_job_id="$(_lockfile_val at_job_id)"
+  pid="$(_lockfile_val pid)"
+  switched_at="$(_lockfile_val switched_at)"
+  restores_at="$(_lockfile_val restores_at)"
+
+  # Detect lost sleep timer
+  if [[ "$method" == "sleep" && -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
+    echo "⚠ Fallback active but timer was lost (terminal closed or system rebooted)."
+    echo "  Run: claude-fallback restore   (to go back to Anthropic)"
+    echo "  Run: claude-fallback switch    (to reset ${FALLBACK_HOURS}h timer)"
+    return 0
+  fi
+
+  local timer_label
+  [[ "$method" == "at" ]] && timer_label="at (persistent)" || timer_label="sleep (non-persistent)"
+
+  echo "● Fallback active"
+  echo "  Provider : ${CLAUDE_FALLBACK_BASE_URL:-<not set>}"
+  echo "  Switched : $(_format_ts "$switched_at")"
+  echo "  Restores : $(_format_ts "$restores_at") ($(_remaining "$restores_at"))"
+  echo "  Timer    : $timer_label"
+}
 
 cmd_restore() {
   [[ ! -f "$LOCK_FILE" ]] && return 0

@@ -178,3 +178,55 @@ _setup_mock_at() {
   run grep 'survive' "$SCRIPT"
   assert_success
 }
+
+@test "status shows Anthropic active when no lockfile" {
+  run bash "$SCRIPT" status
+  assert_success
+  assert_output --partial "Anthropic active"
+}
+
+@test "status shows fallback active with provider when lockfile exists" {
+  local now
+  now="$(date +%s)"
+  {
+    echo "switched_at=$now"
+    echo "restores_at=$((now + 18000))"
+    echo "method=at"
+    echo "at_job_id=42"
+    echo "pid="
+  } > "$TEST_DIR/.claudefallback.lock"
+
+  run env CLAUDE_FALLBACK_BASE_URL="https://api.minimax.io/anthropic" \
+      bash "$SCRIPT" status
+  assert_output --partial "Fallback active"
+  assert_output --partial "Provider"
+}
+
+@test "status shows time remaining" {
+  local now
+  now="$(date +%s)"
+  {
+    echo "switched_at=$now"
+    echo "restores_at=$((now + 7200))"
+    echo "method=at"
+    echo "at_job_id=42"
+    echo "pid="
+  } > "$TEST_DIR/.claudefallback.lock"
+
+  run env CLAUDE_FALLBACK_BASE_URL="https://api.minimax.io/anthropic" \
+      bash "$SCRIPT" status
+  assert_output --partial "remaining"
+}
+
+@test "status warns when sleep timer PID is dead" {
+  {
+    echo "switched_at=1000"
+    echo "restores_at=19000"
+    echo "method=sleep"
+    echo "at_job_id="
+    echo "pid=99999999"
+  } > "$TEST_DIR/.claudefallback.lock"
+
+  run bash "$SCRIPT" status
+  assert_output --partial "timer was lost"
+}
