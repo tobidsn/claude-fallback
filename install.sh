@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="https://raw.githubusercontent.com/user/claude-fallback/main"
+REPO="https://raw.githubusercontent.com/tobidsn/claude-fallback/main"
 INSTALL_DIR="$HOME/.local/bin"
 SCRIPT_NAME="claude-fallback"
 

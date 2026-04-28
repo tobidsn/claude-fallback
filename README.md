@@ -5,7 +5,7 @@ Auto-switch Claude Code to a fallback AI provider when you hit Anthropic's 5-hou
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/user/claude-fallback/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/tobidsn/claude-fallback/main/install.sh | sh
 ```
 
 Requires: `bash`, `jq` (`brew install jq` / `apt install jq`). `at` is optional but recommended for persistent timers.
