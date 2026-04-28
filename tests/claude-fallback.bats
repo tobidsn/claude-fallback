@@ -133,3 +133,34 @@ _env_restore() {
   _env_restore
   assert [ ! -f "$TEST_DIR/.claudefallback.lock" ]
 }
+
+_setup_mock_at() {
+  export MOCK_AT_DIR
+  MOCK_AT_DIR="$(mktemp -d)"
+  printf '#!/usr/bin/env bash\ncat > "%s/at_stdin"\necho "job 42 at Mon Apr 27 19:32:00 2026" >&2\n' \
+    "$MOCK_AT_DIR" > "$MOCK_AT_DIR/at"
+  chmod +x "$MOCK_AT_DIR/at"
+  export PATH="$MOCK_AT_DIR:$PATH"
+}
+
+@test "timer_at writes lockfile with method=at and at_job_id" {
+  _setup_mock_at
+  env CLAUDE_FALLBACK_BASE_URL="https://api.minimax.io/anthropic" \
+      CLAUDE_FALLBACK_AUTH_TOKEN="tok" \
+      bash "$SCRIPT" switch
+
+  run grep "method=at" "$TEST_DIR/.claudefallback.lock"
+  assert_success
+  run grep "at_job_id=" "$TEST_DIR/.claudefallback.lock"
+  assert_success
+}
+
+@test "timer_at schedules restore command" {
+  _setup_mock_at
+  env CLAUDE_FALLBACK_BASE_URL="https://api.minimax.io/anthropic" \
+      CLAUDE_FALLBACK_AUTH_TOKEN="tok" \
+      bash "$SCRIPT" switch
+
+  run cat "$MOCK_AT_DIR/at_stdin"
+  assert_output --partial "restore"
+}

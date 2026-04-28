@@ -67,13 +67,67 @@ restore_settings() {
   mv "$tmp" "$SETTINGS_FILE"
 }
 
+write_lockfile() {
+  local method="$1"
+  local at_job_id="${2:-}"
+  local pid="${3:-}"
+  local now
+  now="$(date +%s)"
+  {
+    echo "switched_at=$now"
+    echo "restores_at=$((now + FALLBACK_SECONDS))"
+    echo "method=$method"
+    echo "at_job_id=$at_job_id"
+    echo "pid=$pid"
+  } > "$LOCK_FILE"
+}
+
+start_timer_at() {
+  local job_output
+  job_output="$(echo "claude-fallback restore" | at now + ${FALLBACK_HOURS} hours 2>&1)"
+  local job_id
+  job_id="$(echo "$job_output" | grep -oE 'job [0-9]+' | awk '{print $2}')" || job_id=""
+  write_lockfile "at" "$job_id" ""
+}
+
+start_timer_sleep() {
+  echo "⚠ \`at\` not found. Using background timer — restore will NOT survive terminal close or reboot." >&2
+  echo "  To restore manually: claude-fallback restore" >&2
+  (sleep "$FALLBACK_SECONDS" && bash "$(command -v claude-fallback 2>/dev/null || echo "$0")" restore) &
+  local bg_pid=$!
+  write_lockfile "sleep" "" "$bg_pid"
+}
+
+start_timer() {
+  if command -v at &>/dev/null; then
+    start_timer_at
+  else
+    start_timer_sleep
+  fi
+}
+
 cmd_switch() {
   check_deps
   check_env
   check_settings
+
+  # Cancel existing timer if re-switching
+  if [[ -f "$LOCK_FILE" ]]; then
+    local method at_job_id pid
+    method="$(grep '^method=' "$LOCK_FILE" | cut -d= -f2)"
+    at_job_id="$(grep '^at_job_id=' "$LOCK_FILE" | cut -d= -f2)"
+    pid="$(grep '^pid=' "$LOCK_FILE" | cut -d= -f2)"
+    [[ "$method" == "at" && -n "$at_job_id" ]] && atrm "$at_job_id" 2>/dev/null || true
+    [[ "$method" == "sleep" && -n "$pid" ]] && kill "$pid" 2>/dev/null || true
+    rm -f "$LOCK_FILE"
+  fi
+
   backup_settings
   patch_settings "$CLAUDE_FALLBACK_BASE_URL" "$CLAUDE_FALLBACK_AUTH_TOKEN"
-  echo "switch: timer not implemented"
+  start_timer
+
+  echo "✓ Switched to fallback provider: $CLAUDE_FALLBACK_BASE_URL"
+  echo "  Auto-restore scheduled in ${FALLBACK_HOURS}h."
 }
 
 cmd_status()  { echo "status: not implemented"; }
