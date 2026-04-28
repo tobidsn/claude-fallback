@@ -84,7 +84,9 @@ write_lockfile() {
 
 start_timer_at() {
   local job_output
-  job_output="$(echo "claude-fallback restore" | at now + ${FALLBACK_HOURS} hours 2>&1)"
+  local script_path
+  script_path="$(command -v claude-fallback 2>/dev/null || readlink -f "$0" 2>/dev/null || echo "$0")"
+  job_output="$(echo "$script_path restore" | at now + ${FALLBACK_HOURS} hours 2>&1)"
   local job_id
   job_id="$(echo "$job_output" | grep -oE 'job [0-9]+' | awk '{print $2}')" || job_id=""
   write_lockfile "at" "$job_id" ""
@@ -114,9 +116,9 @@ cmd_switch() {
   # Cancel existing timer if re-switching
   if [[ -f "$LOCK_FILE" ]]; then
     local method at_job_id pid
-    method="$(grep '^method=' "$LOCK_FILE" | cut -d= -f2)"
-    at_job_id="$(grep '^at_job_id=' "$LOCK_FILE" | cut -d= -f2)"
-    pid="$(grep '^pid=' "$LOCK_FILE" | cut -d= -f2)"
+    method="$(_lockfile_val method)"
+    at_job_id="$(_lockfile_val at_job_id)"
+    pid="$(_lockfile_val pid)"
     [[ "$method" == "at" && -n "$at_job_id" ]] && atrm "$at_job_id" 2>/dev/null || true
     [[ "$method" == "sleep" && -n "$pid" ]] && kill "$pid" 2>/dev/null || true
     rm -f "$LOCK_FILE"
@@ -131,7 +133,7 @@ cmd_switch() {
 }
 
 _lockfile_val() {
-  grep "^$1=" "$LOCK_FILE" | cut -d= -f2-
+  grep "^$1=" "$LOCK_FILE" 2>/dev/null | cut -d= -f2- || true
 }
 
 _format_ts() {
@@ -196,8 +198,17 @@ cmd_restore() {
     exit 1
   fi
 
+  # Cancel scheduled timer before removing lockfile
+  local method at_job_id pid
+  method="$(_lockfile_val method)"
+  at_job_id="$(_lockfile_val at_job_id)"
+  pid="$(_lockfile_val pid)"
+  [[ "$method" == "at" && -n "$at_job_id" ]] && atrm "$at_job_id" 2>/dev/null || true
+  [[ "$method" == "sleep" && -n "$pid" ]] && kill "$pid" 2>/dev/null || true
+
   restore_settings
   rm -f "$LOCK_FILE"
+  rm -f "$BACKUP_FILE"
 }
 
 usage() {
